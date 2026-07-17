@@ -1,0 +1,10 @@
+{
+	"id": "calculadora",
+	"name": "Calculadora %",
+	"version": "0.1.0",
+	"minAppVersion": "1.4.10",
+	"description": "Calculadora na barra lateral com botões rápidos de percentual (-30%, -20%, -10%, +10%, +20%, +30%).",
+	"author": "ferdicez",
+	"authorUrl": "",
+	"isDesktopOnly": false
+}
