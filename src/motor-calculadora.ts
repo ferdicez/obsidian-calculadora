@@ -49,9 +49,14 @@ export class MotorCalculadora {
 		this.elDisplay = this.container.createEl("input", {
 			type: "text",
 			cls: "calculadora-display",
-			attr: { readonly: "true", inputmode: "none" },
+			attr: { inputmode: "decimal" },
 		});
 		this.elDisplay.addEventListener("keydown", (evento) => this.tratarTecla(evento));
+		// Display é editável: dá pra clicar e digitar/colar o número direto, com cursor livre.
+		// Aqui só sincronizamos o texto digitado de volta pro estado interno.
+		this.elDisplay.addEventListener("input", () => this.sincronizarDoDisplay());
+		// Clicar no display seleciona o valor inteiro: digitar substitui em vez de emendar no que já estava.
+		this.elDisplay.addEventListener("focus", () => this.elDisplay.select());
 		// Botão direito no resultado copia direto, sem menu — só dá Ctrl+V onde precisar colar.
 		this.elDisplay.addEventListener("contextmenu", (evento) => {
 			evento.preventDefault();
@@ -66,26 +71,26 @@ export class MotorCalculadora {
 
 		const grade = this.container.createDiv({ cls: "calculadora-grade calculadora-grade-principal" });
 
-		this.criarBotao(grade, "C", "calculadora-botao-funcao", () => this.limpar());
-		this.criarBotao(grade, "⌫", "calculadora-botao-funcao", () => this.apagar());
-		this.criarBotao(grade, "÷", "calculadora-botao-operador", () => this.escolherOperador("÷"));
+		// Linha 1: operadores. Coluna da direita segue com ⌫, C e = (ordem pedida pela usuária).
+		this.criarBotao(grade, "+", "calculadora-botao-operador", () => this.escolherOperador("+"));
+		this.criarBotao(grade, "-", "calculadora-botao-operador", () => this.escolherOperador("-"));
 		this.criarBotao(grade, "×", "calculadora-botao-operador", () => this.escolherOperador("×"));
+		this.criarBotao(grade, "÷", "calculadora-botao-operador", () => this.escolherOperador("÷"));
 
 		this.criarBotao(grade, "7", "calculadora-botao-numero", () => this.digitar("7"));
 		this.criarBotao(grade, "8", "calculadora-botao-numero", () => this.digitar("8"));
 		this.criarBotao(grade, "9", "calculadora-botao-numero", () => this.digitar("9"));
-		this.criarBotao(grade, "-", "calculadora-botao-operador", () => this.escolherOperador("-"));
+		this.criarBotao(grade, "⌫", "calculadora-botao-funcao", () => this.apagar());
 
 		this.criarBotao(grade, "4", "calculadora-botao-numero", () => this.digitar("4"));
 		this.criarBotao(grade, "5", "calculadora-botao-numero", () => this.digitar("5"));
 		this.criarBotao(grade, "6", "calculadora-botao-numero", () => this.digitar("6"));
-		this.criarBotao(grade, "+", "calculadora-botao-operador", () => this.escolherOperador("+"));
+		this.criarBotao(grade, "C", "calculadora-botao-funcao", () => this.limpar());
 
 		this.criarBotao(grade, "1", "calculadora-botao-numero", () => this.digitar("1"));
 		this.criarBotao(grade, "2", "calculadora-botao-numero", () => this.digitar("2"));
 		this.criarBotao(grade, "3", "calculadora-botao-numero", () => this.digitar("3"));
-		const botaoIgual = this.criarBotao(grade, "=", "calculadora-botao-igual", () => this.calcularIgual());
-		botaoIgual.addClass("calculadora-botao-igual-span");
+		this.criarBotao(grade, "=", "calculadora-botao-igual", () => this.calcularIgual());
 
 		this.criarBotao(grade, "0", "calculadora-botao-numero calculadora-botao-zero", () => this.digitar("0"));
 		this.criarBotao(grade, ".", "calculadora-botao-numero", () => this.digitarVirgula());
@@ -97,22 +102,33 @@ export class MotorCalculadora {
 	private criarBotao(pai: HTMLElement, rotulo: string, classe: string, aoClicar: () => void): HTMLElement {
 		const botao = pai.createEl("button", { text: rotulo, cls: `calculadora-botao ${classe}` });
 		// Devolve o foco pro display depois do clique, senão o teclado para de funcionar após usar um botão.
+		// Cursor vai pro fim (e não selecionado como no clique direto), pra continuar digitando no valor.
 		botao.addEventListener("click", () => {
 			aoClicar();
 			this.elDisplay.focus();
+			const fim = this.elDisplay.value.length;
+			this.elDisplay.setSelectionRange(fim, fim);
 		});
 		return botao;
 	}
 
-	// Mapeia o teclado físico pras mesmas ações dos botões. O display é um <input readonly> só
-	// pra isso: com foco nele, o Obsidian trata como campo de texto e não rouba a tecla pra atalhos globais.
+	// Dígitos, vírgula, Backspace e Delete ficam por conta do próprio <input> (edição livre, com cursor):
+	// o listener de "input" sincroniza o texto de volta pro estado. Aqui tratamos só o que não é texto —
+	// operadores, "=" e Escape — porque esses viram ação da calculadora, não caractere no campo.
 	private tratarTecla(evento: KeyboardEvent): void {
 		const tecla = evento.key;
-		if (/^[0-9]$/.test(tecla)) {
-			this.digitar(tecla);
-		} else if (tecla === "." || tecla === ",") {
-			this.digitarVirgula();
-		} else if (tecla === "+") {
+		// Display zerado + dígito digitado = o "0" é substituído, não emendado (não vira "50" nem "05").
+		// Feito aqui porque o "0" pode estar de qualquer lado do cursor; filtrar depois não daria conta.
+		if (/^[0-9]$/.test(tecla) && this.elDisplay.value === "0" && !evento.ctrlKey && !evento.metaKey) {
+			this.estado.display = tecla;
+			this.estado.aguardandoNovoNumero = false;
+			this.estado.comErro = false;
+			this.atualizarDisplay();
+			this.elDisplay.setSelectionRange(1, 1);
+			evento.preventDefault();
+			return;
+		}
+		if (tecla === "+") {
 			this.escolherOperador("+");
 		} else if (tecla === "-") {
 			this.escolherOperador("-");
@@ -122,14 +138,46 @@ export class MotorCalculadora {
 			this.escolherOperador("÷");
 		} else if (tecla === "Enter" || tecla === "=") {
 			this.calcularIgual();
-		} else if (tecla === "Backspace") {
-			this.apagar();
-		} else if (tecla === "Escape" || tecla === "Delete") {
+		} else if (tecla === "Escape") {
 			this.limpar();
 		} else {
 			return;
 		}
 		evento.preventDefault();
+	}
+
+	// Lê o que foi digitado/colado no campo e devolve pro estado interno. Aceita vírgula ou ponto e
+	// descarta qualquer outro caractere, mantendo o cursor onde estava (senão pula pro fim a cada tecla).
+	private sincronizarDoDisplay(): void {
+		const cursor = this.elDisplay.selectionStart ?? this.elDisplay.value.length;
+		const bruto = this.elDisplay.value;
+
+		let limpo = "";
+		let jaTemSeparador = false;
+		for (const char of bruto) {
+			if (/[0-9]/.test(char)) {
+				limpo += char;
+			} else if ((char === "," || char === ".") && !jaTemSeparador) {
+				limpo += ".";
+				jaTemSeparador = true;
+			} else if (char === "-" && limpo.length === 0) {
+				limpo += "-";
+			}
+		}
+
+		// Zeros à esquerda que sobrarem (ex.: colar "007") caem aqui; o "0" inicial digitado
+		// por cima já foi tratado no keydown. "0,5" e o "0" sozinho continuam intactos.
+		limpo = limpo.replace(/^(-?)0+(?=[0-9])/, "$1");
+
+		const removidos = bruto.length - limpo.length;
+		this.estado.display = limpo === "" || limpo === "-" ? "0" : limpo;
+		this.estado.aguardandoNovoNumero = false;
+		this.estado.comErro = false;
+
+		this.atualizarDisplay();
+		// Se nada foi filtrado, o cursor fica onde estava; senão recua o tanto que sumiu.
+		const novaPosicao = Math.max(0, Math.min(cursor - removidos, this.elDisplay.value.length));
+		this.elDisplay.setSelectionRange(novaPosicao, novaPosicao);
 	}
 
 	private atualizarDisplay(): void {

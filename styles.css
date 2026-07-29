@@ -19,7 +19,7 @@
 	white-space: nowrap;
 	color: var(--text-normal);
 	box-sizing: border-box;
-	cursor: default;
+	cursor: text;
 }
 
 .calculadora-display:focus {
@@ -80,7 +80,6 @@
 .calculadora-botao-igual {
 	background: var(--interactive-accent);
 	color: var(--text-on-accent);
-	grid-row: span 2;
 }
 
 .calculadora-botao-igual:hover {
