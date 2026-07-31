@@ -12,6 +12,10 @@ interface EstadoCalculadora {
 
 const BOTOES_PERCENTUAL: number[] = [-30, -20, -10, 10, 20, 30];
 
+// Substitui, na nota de onde o número veio, o texto original pelo resultado.
+// Devolve true se conseguiu substituir; false se a origem não vale mais (nota fechada, texto editado).
+export type AoSubstituirOrigem = (resultado: string) => boolean;
+
 function estadoInicial(): EstadoCalculadora {
 	return { display: "0", valorAnterior: null, operador: null, aguardandoNovoNumero: false, comErro: false };
 }
@@ -39,6 +43,9 @@ function aplicarOperador(a: number, b: number, operador: Operador): number {
 export class MotorCalculadora {
 	private estado: EstadoCalculadora = estadoInicial();
 	private elDisplay!: HTMLInputElement;
+	// Origem do número que veio de uma nota (via popover "Enviar pra Calculadora"). Fica pendente
+	// até o clique no display substituir o texto lá, ou até a origem deixar de valer.
+	private aoSubstituirOrigem: AoSubstituirOrigem | null = null;
 
 	constructor(private container: HTMLElement) {}
 
@@ -57,6 +64,14 @@ export class MotorCalculadora {
 		this.elDisplay.addEventListener("input", () => this.sincronizarDoDisplay());
 		// Clicar no display seleciona o valor inteiro: digitar substitui em vez de emendar no que já estava.
 		this.elDisplay.addEventListener("focus", () => this.elDisplay.select());
+		// Botão esquerdo no resultado copia e, se o número veio de uma nota, devolve o resultado
+		// pra lá substituindo o texto original. Sem origem pendente, é só a cópia (Ctrl+C pronto).
+		// Enquanto houver origem pendente, o clique é o gesto "peguei o resultado" e age.
+		// Sem origem, clicar é só posicionar o cursor pra editar — nesse caso não copia nada,
+		// senão qualquer clique de edição encheria a área de transferência sem ela pedir.
+		this.elDisplay.addEventListener("click", () => {
+			if (this.aoSubstituirOrigem) this.copiarESubstituir();
+		});
 		// Botão direito no resultado copia direto, sem menu — só dá Ctrl+V onde precisar colar.
 		this.elDisplay.addEventListener("contextmenu", (evento) => {
 			evento.preventDefault();
@@ -219,8 +234,12 @@ export class MotorCalculadora {
 		this.atualizarDisplay();
 	}
 
+	// C zera tudo, inclusive o vínculo com a nota de origem: começou conta nova do zero,
+	// o número de lá não tem mais relação com o que está no display.
 	private limpar(): void {
 		this.estado = estadoInicial();
+		this.aoSubstituirOrigem = null;
+		this.marcarOrigemPendente();
 		this.atualizarDisplay();
 	}
 
@@ -255,10 +274,14 @@ export class MotorCalculadora {
 
 	// Chamado de fora (popover "Enviar pra Calculadora" de um número selecionado numa nota).
 	// Mesma lógica do percentual: substitui só o valor exibido, sem mexer numa conta em andamento.
-	definirValor(valor: number): void {
+	// `aoSubstituirOrigem` (quando vem) fica guardado pro clique no display devolver o resultado
+	// pra nota de onde o número saiu.
+	definirValor(valor: number, aoSubstituirOrigem?: AoSubstituirOrigem): void {
 		if (this.estado.comErro) this.estado = estadoInicial();
 		this.estado.display = formatarNumero(valor);
 		this.estado.aguardandoNovoNumero = false;
+		this.aoSubstituirOrigem = aoSubstituirOrigem ?? null;
+		this.marcarOrigemPendente();
 		this.atualizarDisplay();
 		this.elDisplay.focus();
 	}
@@ -281,6 +304,26 @@ export class MotorCalculadora {
 		if (this.estado.comErro) return;
 		const texto = this.estado.display.replace(".", ",");
 		navigator.clipboard.writeText(texto).then(() => new Notice(`Copiado: ${texto}`, 1500));
+	}
+
+	// Clique esquerdo no display com um número vindo de nota: copia e devolve o resultado pra lá,
+	// no lugar do texto original. A origem é de uso único — depois de substituir, o que está na nota
+	// já é o resultado, e substituir de novo não faria sentido. Se a origem não valer mais
+	// (nota fechada ou editada), a cópia acontece do mesmo jeito e o aviso diz só "Copiado".
+	private copiarESubstituir(): void {
+		if (this.estado.comErro || !this.aoSubstituirOrigem) return;
+		const texto = this.estado.display.replace(".", ",");
+		const substituiu = this.aoSubstituirOrigem(texto);
+		this.aoSubstituirOrigem = null;
+		this.marcarOrigemPendente();
+		navigator.clipboard.writeText(texto).then(() => {
+			new Notice(substituiu ? `Substituído na nota: ${texto}` : `Copiado: ${texto}`, 1500);
+		});
+	}
+
+	// Sinaliza no display que existe um número vindo de nota esperando o clique pra ser substituído.
+	private marcarOrigemPendente(): void {
+		this.elDisplay.toggleClass("calculadora-display-com-origem", this.aoSubstituirOrigem !== null);
 	}
 
 	destruir(): void {

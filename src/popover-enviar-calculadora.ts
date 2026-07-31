@@ -25,7 +25,12 @@ export class PopoverEnviarCalculadora {
 		this.valorAtual = valor;
 		this.el.style.display = "block";
 
-		const top = rect.top - this.el.offsetHeight - 6;
+		// Abaixo da seleção: acima é onde o Obsidian abre a própria toolbar de seleção de texto,
+		// e os dois se sobrepunham. Se não couber embaixo (seleção no rodapé da janela), volta pra cima.
+		const abaixo = rect.bottom + 6;
+		const top = abaixo + this.el.offsetHeight <= window.innerHeight - 4
+			? abaixo
+			: rect.top - this.el.offsetHeight - 6;
 		const left = rect.left + rect.width / 2 - this.el.offsetWidth / 2;
 		this.el.style.top = `${Math.max(4, top)}px`;
 		this.el.style.left = `${Math.max(4, left)}px`;
