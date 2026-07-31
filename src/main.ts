@@ -1,21 +1,10 @@
-import { Editor, MarkdownView, Plugin, WorkspaceLeaf, EditorPosition } from "obsidian";
+import { Plugin, WorkspaceLeaf } from "obsidian";
 import { VistaCalculadoraSidebar, TIPO_VISTA_CALCULADORA } from "./vista-calculadora-sidebar";
 import { PopoverEnviarCalculadora } from "./popover-enviar-calculadora";
 import { extrairNumeroDaSelecao } from "./numero-selecionado";
 
-// De onde veio o número enviado pra calculadora, pra poder devolver o resultado no lugar dele.
-// Guarda o texto original junto: se a nota mudou entre o envio e o clique, as posições já não
-// apontam pro mesmo trecho e a substituição é abortada em vez de escrever no lugar errado.
-interface OrigemDoNumero {
-	editor: Editor;
-	de: EditorPosition;
-	ate: EditorPosition;
-	textoOriginal: string;
-}
-
 export default class CalculadoraPlugin extends Plugin {
 	private popover!: PopoverEnviarCalculadora;
-	private origemPendente: OrigemDoNumero | null = null;
 
 	async onload() {
 		this.registerView(TIPO_VISTA_CALCULADORA, (leaf) => new VistaCalculadoraSidebar(leaf));
@@ -81,20 +70,7 @@ export default class CalculadoraPlugin extends Plugin {
 			return;
 		}
 
-		this.origemPendente = this.capturarOrigem();
 		this.popover.mostrar(valor, range.getBoundingClientRect());
-	}
-
-	// Só dá pra devolver o resultado quando a seleção está num editor em modo de edição
-	// (no modo leitura não existe Editor pra escrever). Sem isso, o clique no display só copia.
-	private capturarOrigem(): OrigemDoNumero | null {
-		const vista = this.app.workspace.getActiveViewOfType(MarkdownView);
-		const editor = vista?.editor;
-		if (!editor || !editor.somethingSelected()) return null;
-
-		const de = editor.getCursor("from");
-		const ate = editor.getCursor("to");
-		return { editor, de, ate, textoOriginal: editor.getRange(de, ate) };
 	}
 
 	// Evita mostrar "Enviar pra Calculadora" pra uma seleção dentro do próprio display da calculadora.
@@ -104,29 +80,10 @@ export default class CalculadoraPlugin extends Plugin {
 	}
 
 	private async enviarParaCalculadora(valor: number): Promise<void> {
-		// Guardado antes do await: abrir a calculadora tira o foco da nota e o popover se esconde,
-		// então a origem capturada na seleção precisa ser lida agora.
-		const origem = this.origemPendente;
-		this.origemPendente = null;
-
 		const leaf = await this.ativarVista();
 		const vista = leaf?.view;
 		if (vista instanceof VistaCalculadoraSidebar) {
-			vista.definirValor(valor, origem ? (resultado) => this.substituirNaOrigem(origem, resultado) : undefined);
-		}
-	}
-
-	// Escreve o resultado no lugar do número original. Confere antes se o trecho ainda é o texto
-	// que foi enviado — se a nota mudou nesse meio-tempo, desiste (o clique vira só cópia).
-	private substituirNaOrigem(origem: OrigemDoNumero, resultado: string): boolean {
-		const { editor, de, ate, textoOriginal } = origem;
-		try {
-			if (editor.getRange(de, ate) !== textoOriginal) return false;
-			editor.replaceRange(resultado, de, ate);
-			return true;
-		} catch {
-			// Editor já descartado (nota ou aba fechada desde o envio).
-			return false;
+			vista.definirValor(valor);
 		}
 	}
 }

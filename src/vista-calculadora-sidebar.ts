@@ -1,5 +1,5 @@
 import { ItemView, WorkspaceLeaf } from "obsidian";
-import { MotorCalculadora, AoSubstituirOrigem } from "./motor-calculadora";
+import { MotorCalculadora } from "./motor-calculadora";
 
 export const TIPO_VISTA_CALCULADORA = "calculadora-sidebar";
 
@@ -34,7 +34,7 @@ export class VistaCalculadoraSidebar extends ItemView {
 	}
 
 	// Usado pelo popover "Enviar pra Calculadora" (seleção de número numa nota) em main.ts.
-	definirValor(valor: number, aoSubstituirOrigem?: AoSubstituirOrigem): void {
-		this.motor?.definirValor(valor, aoSubstituirOrigem);
+	definirValor(valor: number): void {
+		this.motor?.definirValor(valor);
 	}
 }
