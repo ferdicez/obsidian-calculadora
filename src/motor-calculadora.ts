@@ -72,31 +72,36 @@ export class MotorCalculadora {
 			this.criarBotao(linhaPercentual, rotulo, "calculadora-botao-percentual", () => this.aplicarPercentual(p));
 		}
 
+		// Linha de contas fixas, logo abaixo dos percentuais: metade, dobro e o "=".
+		const linhaFixas = this.container.createDiv({ cls: "calculadora-grade calculadora-grade-fixas" });
+		this.criarBotao(linhaFixas, ":2", "calculadora-botao-fixa", () => this.aplicarFator(0.5));
+		this.criarBotao(linhaFixas, "x2", "calculadora-botao-fixa", () => this.aplicarFator(2));
+		this.criarBotao(linhaFixas, "=", "calculadora-botao-igual", () => this.calcularIgual());
+
 		const grade = this.container.createDiv({ cls: "calculadora-grade calculadora-grade-principal" });
 
-		// Linha 1: operadores. Coluna da direita segue com ⌫, C e = (ordem pedida pela usuária).
-		this.criarBotao(grade, "+", "calculadora-botao-operador", () => this.escolherOperador("+"));
-		this.criarBotao(grade, "-", "calculadora-botao-operador", () => this.escolherOperador("-"));
-		this.criarBotao(grade, "×", "calculadora-botao-operador", () => this.escolherOperador("×"));
-		this.criarBotao(grade, "÷", "calculadora-botao-operador", () => this.escolherOperador("÷"));
-
+		// Teclado no formato de calculadora comum: números à esquerda, operadores na coluna da direita.
+		// O "=" subiu pra linha das contas fixas e o ⌫ saiu (Backspace no teclado físico faz o mesmo),
+		// então o C ficou no lugar dele na última linha. Layout pedido pela usuária.
 		this.criarBotao(grade, "7", "calculadora-botao-numero", () => this.digitar("7"));
 		this.criarBotao(grade, "8", "calculadora-botao-numero", () => this.digitar("8"));
 		this.criarBotao(grade, "9", "calculadora-botao-numero", () => this.digitar("9"));
-		this.criarBotao(grade, "⌫", "calculadora-botao-funcao", () => this.apagar());
+		this.criarBotao(grade, "÷", "calculadora-botao-operador", () => this.escolherOperador("÷"));
 
 		this.criarBotao(grade, "4", "calculadora-botao-numero", () => this.digitar("4"));
 		this.criarBotao(grade, "5", "calculadora-botao-numero", () => this.digitar("5"));
 		this.criarBotao(grade, "6", "calculadora-botao-numero", () => this.digitar("6"));
-		this.criarBotao(grade, "C", "calculadora-botao-funcao", () => this.limpar());
+		this.criarBotao(grade, "×", "calculadora-botao-operador", () => this.escolherOperador("×"));
 
 		this.criarBotao(grade, "1", "calculadora-botao-numero", () => this.digitar("1"));
 		this.criarBotao(grade, "2", "calculadora-botao-numero", () => this.digitar("2"));
 		this.criarBotao(grade, "3", "calculadora-botao-numero", () => this.digitar("3"));
-		this.criarBotao(grade, "=", "calculadora-botao-igual", () => this.calcularIgual());
+		this.criarBotao(grade, "-", "calculadora-botao-operador", () => this.escolherOperador("-"));
 
 		this.criarBotao(grade, "0", "calculadora-botao-numero calculadora-botao-zero", () => this.digitar("0"));
 		this.criarBotao(grade, ".", "calculadora-botao-numero", () => this.digitarVirgula());
+		this.criarBotao(grade, "C", "calculadora-botao-funcao", () => this.limpar());
+		this.criarBotao(grade, "+", "calculadora-botao-operador", () => this.escolherOperador("+"));
 
 		this.atualizarDisplay();
 		this.elDisplay.focus();
@@ -284,6 +289,19 @@ export class MotorCalculadora {
 		const bruto = atual * (1 + percentual / 100);
 		const arredondado = Math.round(bruto * 2) / 2;
 		this.estado.display = arredondado.toFixed(2);
+		this.estado.aguardandoNovoNumero = false;
+		this.atualizarDisplay();
+	}
+
+	// Contas fixas ":2" e "x2": multiplicam direto o valor exibido, igual aos botões de percentual
+	// (sem mexer em operador/valorAnterior pendentes) — mas sem o arredondamento pro múltiplo de
+	// 0,50, que é regra de orçamento dos percentuais e estragaria uma metade exata (7 -> 3,5).
+	private aplicarFator(fator: number): void {
+		if (this.estado.comErro) this.estado = estadoInicial();
+		const atual = parseFloat(this.estado.display);
+		const resultado = atual * fator;
+		this.estado.display = formatarNumero(resultado);
+		this.estado.comErro = !isFinite(resultado);
 		this.estado.aguardandoNovoNumero = false;
 		this.atualizarDisplay();
 	}

@@ -40,6 +40,10 @@
 	grid-template-columns: repeat(3, 1fr);
 }
 
+.calculadora-grade-fixas {
+	grid-template-columns: repeat(3, 1fr);
+}
+
 .calculadora-grade-principal {
 	grid-template-columns: repeat(4, 1fr);
 	grid-auto-rows: 1fr;
@@ -60,6 +64,11 @@
 }
 
 .calculadora-botao-percentual {
+	background: var(--background-modifier-form-field);
+	font-weight: 600;
+}
+
+.calculadora-botao-fixa {
 	background: var(--background-modifier-form-field);
 	font-weight: 600;
 }
