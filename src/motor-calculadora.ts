@@ -74,7 +74,7 @@ export class MotorCalculadora {
 
 		// Linha de contas fixas, logo abaixo dos percentuais: metade, dobro e o "=".
 		const linhaFixas = this.container.createDiv({ cls: "calculadora-grade calculadora-grade-fixas" });
-		this.criarBotao(linhaFixas, ":2", "calculadora-botao-fixa", () => this.aplicarFator(0.5));
+		this.criarBotao(linhaFixas, "÷2", "calculadora-botao-fixa", () => this.aplicarFator(0.5));
 		this.criarBotao(linhaFixas, "x2", "calculadora-botao-fixa", () => this.aplicarFator(2));
 		this.criarBotao(linhaFixas, "=", "calculadora-botao-igual", () => this.calcularIgual());
 
@@ -293,7 +293,7 @@ export class MotorCalculadora {
 		this.atualizarDisplay();
 	}
 
-	// Contas fixas ":2" e "x2": multiplicam direto o valor exibido, igual aos botões de percentual
+	// Contas fixas "÷2" e "x2": multiplicam direto o valor exibido, igual aos botões de percentual
 	// (sem mexer em operador/valorAnterior pendentes) — mas sem o arredondamento pro múltiplo de
 	// 0,50, que é regra de orçamento dos percentuais e estragaria uma metade exata (7 -> 3,5).
 	private aplicarFator(fator: number): void {

@@ -1,6 +1,6 @@
 {
 	"name": "calculadora",
-	"version": "0.5.0",
+	"version": "0.5.1",
 	"description": "Plugin Obsidian: calculadora com botões rápidos de percentual, na barra lateral",
 	"main": "main.js",
 	"scripts": {
